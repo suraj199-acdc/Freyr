@@ -1,33 +1,30 @@
-# FREYR DIGITALS — Website
+# FREYR DIGITALS — Supabase-connected static website
 
-A responsive one-page creative studio portfolio built with plain HTML, CSS and JavaScript. Designed for free GitHub Pages hosting.
+This project is plain HTML, CSS and JavaScript. It is designed for GitHub Pages and uses Supabase for authentication, database content and image storage.
 
 ## Files
-- `index.html` — page content and sections
-- `style.css` — responsive styling and visual identity
-- `script.js` — navigation, portfolio filters, reveal animations and contact form
+- `index.html`, `style.css`, `script.js`: public website.
+- `supabase-config.js`: Supabase project URL and browser-safe publishable key.
+- `freyr-app.css`: styles for login, reviews and account controls.
+- `admin/index.html`, `admin/admin.css`, `admin/admin.js`: owner dashboard at `/admin/`.
 
 ## Before publishing
-1. Open `script.js` and replace `YOUR_EMAIL@example.com` with the real business email in `CONTACT_EMAIL`.
-2. In `index.html`, replace `YOUR_EMAIL@example.com` in the visible email link.
-3. Replace `977XXXXXXXXXX` in the WhatsApp link with the WhatsApp number, including country code but without `+` or spaces.
-4. Update the team placeholders with real names, roles and photos, or remove the section until the team is ready.
-5. Replace concept projects with real client work when available. Keep concept projects clearly labelled as concepts.
-6. Add your real social links if you want them shown.
+1. In Supabase, confirm the SQL schema and storage policies from the setup steps have succeeded.
+2. In Supabase Authentication → URL Configuration, set **Site URL** to your GitHub Pages URL, e.g. `https://YOUR-GITHUB-USERNAME.github.io/Freyr/`. Add that same URL and `https://YOUR-GITHUB-USERNAME.github.io/Freyr/**` to Redirect URLs if needed. For a custom domain, add it too.
+3. The `supabase-config.js` file contains the project URL and publishable key. A publishable key is intended for browser use; never add a `service_role` or secret key to this repository.
+4. Upload all files and folders to the root of your GitHub repository, preserving the `admin` folder. Commit and push to the branch configured for GitHub Pages.
+5. Open the deployed website, create an account with your owner email, and log in. The account must have `role = 'admin'` in `public.profiles` (the earlier setup step does this).
+6. Visit `https://YOUR-GITHUB-USERNAME.github.io/Freyr/admin/` to manage the site.
 
-## Run locally
-Open `index.html` in a browser, or use the VS Code Live Server extension.
+## How it works
+- Visitors can view public services, published portfolio items, active team members and approved reviews.
+- Visitors need an account to submit project requests or reviews.
+- Reviews remain private/unpublished until an admin approves them.
+- Admins can manage services, portfolio items, team members, reviews and request statuses.
+- Uploaded portfolio/team images go to the public `freyr-media` Storage bucket. Public viewing is enabled; only admins can upload/update/delete through the supplied policies.
 
-## Publish with GitHub Pages
-1. Create a GitHub repository, for example `freyr-digitals`.
-2. Upload `index.html`, `style.css`, `script.js` and `README.md` to the repository root.
-3. Open the repository's **Settings → Pages**.
-4. Under **Build and deployment**, choose **Deploy from a branch**.
-5. Select branch `main` and folder `/ (root)`, then save.
-6. Wait for GitHub Pages to publish the site. Your URL will look like `https://YOUR-USERNAME.github.io/freyr-digitals/`.
-
-## Important notes
-- This version does not have user accounts, a database or an admin dashboard.
-- The contact form uses the visitor's email application (`mailto:`); it does not store submissions. For a form that works without an email app, connect a form service later.
-- Testimonials are intentionally not fabricated. Add genuine client feedback only after receiving permission.
-- Team names and roles are placeholders and should be updated before launch.
+## Notes
+- This site does not store passwords itself; Supabase Auth handles authentication.
+- The Supabase publishable key is not a secret. Database and Storage access are protected by Row Level Security policies.
+- Use the Supabase dashboard to manage users and verify admin roles. Never expose a Supabase secret/service-role key in frontend code.
+- GitHub Pages is static hosting; the admin dashboard is a folder route (`/admin/`), not a server-side route.
