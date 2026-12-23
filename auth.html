@@ -1,0 +1,36 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account | FREYR DIGITALS</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="freyr-app.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="auth.js" defer></script>
+</head>
+<body class="auth-page">
+<a class="brand auth-brand" href="index.html">FREYR<span>.</span></a>
+<main class="auth-shell">
+<div class="auth-decoration"><p class="eyebrow">FREYR DIGITAL WORKSPACE</p><div class="auth-symbol">F<span>.</span></div><h1>IDEAS INTO<br><em>IMPACT.</em></h1><p>One creative space. Endless possibilities.</p></div>
+<div class="auth-panel">
+<p class="eyebrow">WELCOME TO FREYR</p>
+<h2 id="auth-heading">Welcome back.</h2>
+<p id="auth-description">Sign in to continue to your account.</p>
+<form id="auth-form" class="auth-form">
+<div id="name-field" hidden><label for="auth-name">FULL NAME</label><input id="auth-name" type="text" autocomplete="name" placeholder="Your name"></div>
+<label for="auth-email">EMAIL ADDRESS</label>
+<input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com">
+<label for="auth-password">PASSWORD</label>
+<input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters">
+<button id="auth-submit" class="button primary" type="submit">Log in ↗</button>
+<p id="auth-message" role="status"></p>
+</form>
+<button id="auth-switch" class="auth-switch" type="button">New to FREYR? Create an account</button>
+<a class="back-home" href="index.html">← Back to website</a>
+</div>
+</main>
+</body>
+</html>
