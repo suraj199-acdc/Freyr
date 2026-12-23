@@ -1,1 +1,79 @@
 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Freyr Digitals | Admin Dashboard</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="../freyr-app.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="../index.html">FREYR<span>.</span></a>
+      <p class="sidebar-label">WORKSPACE</p>
+      <nav>
+        <a class="active" href="#overview">Overview</a>
+        <a href="#services">Services</a>
+        <a href="#portfolio">Portfolio</a>
+        <a href="#team">Team</a>
+        <a href="#reviews">Reviews</a>
+        <a href="#requests">Project Requests</a>
+      </nav>
+      <button id="logoutBtn" class="logout-btn">Log out</button>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-header">
+        <div>
+          <p class="eyebrow">FREYR DIGITAL WORKSPACE</p>
+          <h1>Dashboard</h1>
+        </div>
+        <span id="adminEmail">Checking account...</span>
+      </header>
+
+      <section id="overview" class="admin-section">
+        <h2>Overview</h2>
+        <p>Welcome to your Freyr Digitals control panel.</p>
+        <div class="admin-stats">
+          <article><span>Services</span><strong id="serviceCount">—</strong></article>
+          <article><span>Portfolio Projects</span><strong id="portfolioCount">—</strong></article>
+          <article><span>Pending Reviews</span><strong id="reviewCount">—</strong></article>
+          <article><span>Project Requests</span><strong id="requestCount">—</strong></article>
+        </div>
+      </section>
+
+      <section id="services" class="admin-section">
+        <h2>Services</h2>
+        <div id="servicesList"></div>
+      </section>
+
+      <section id="portfolio" class="admin-section">
+        <h2>Portfolio</h2>
+        <div id="portfolioList"></div>
+      </section>
+
+      <section id="team" class="admin-section">
+        <h2>Team</h2>
+        <div id="teamList"></div>
+      </section>
+
+      <section id="reviews" class="admin-section">
+        <h2>Reviews</h2>
+        <div id="reviewsList"></div>
+      </section>
+
+      <section id="requests" class="admin-section">
+        <h2>Project Requests</h2>
+        <div id="requestsList"></div>
+      </section>
+
+      <p id="adminMessage" role="status"></p>
+    </main>
+  </div>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>
