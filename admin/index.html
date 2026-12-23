@@ -1,142 +1,125 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090909">
-  <title>FREYR | Admin Dashboard</title>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070b12">
+  <title>FREYR — Control Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="admin.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
 </head>
 <body>
-
-  <div id="access-denied" class="access-denied" hidden>
-    <h1>Access Restricted</h1>
-    <p id="admin-message"></p>
-    <a href="../index.html">Return to website</a>
+  <div id="login-state" class="gate" hidden>
+    <div class="gate-card">
+      <div class="brand-mark">F<span>.</span></div>
+      <p class="eyebrow">FREYR DIGITAL WORKSPACE</p>
+      <h1>Access restricted</h1>
+      <p id="gate-message">Checking your administrator access…</p>
+      <a class="button button-primary" href="../index.html">Back to website</a>
+    </div>
   </div>
 
-  <div id="dashboard" class="admin-layout" hidden>
-
-    <aside class="admin-sidebar">
-      <a href="../index.html" class="admin-brand">FREYR<span>.</span></a>
-      <p class="sidebar-label">WORKSPACE</p>
-
-      <nav>
-        <button class="active" data-tab="overview">Overview</button>
-        <button data-tab="services">Services</button>
-        <button data-tab="portfolio">Portfolio</button>
-        <button data-tab="team">Team</button>
-        <button data-tab="reviews">Reviews</button>
-        <button data-tab="requests">Project Requests</button>
+  <div id="app" class="app-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="../index.html"><span class="brand-symbol">F</span><span>FREYR<small>DIGITAL WORKSPACE</small></span></a>
+      <div class="side-caption">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Admin navigation">
+        <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-item" data-page="services"><span class="nav-icon">✳</span> Services</button>
+        <button class="nav-item" data-page="portfolio"><span class="nav-icon">▧</span> Portfolio</button>
+        <button class="nav-item" data-page="team"><span class="nav-icon">♙</span> Team</button>
+        <button class="nav-item" data-page="reviews"><span class="nav-icon">☆</span> Reviews <i id="review-nav-count"></i></button>
+        <button class="nav-item" data-page="requests"><span class="nav-icon">↗</span> Project requests <i id="request-nav-count"></i></button>
       </nav>
-
-      <button id="admin-logout" class="logout-btn" hidden>Log out</button>
+      <div class="sidebar-bottom">
+        <div class="secure-note"><span class="secure-dot"></span><div><b>Secure workspace</b><small>Administrator access</small></div></div>
+        <button id="logout" class="logout-button">↪ <span>Sign out</span></button>
+        <a class="site-link" href="../index.html">← View public website</a>
+      </div>
     </aside>
 
-    <main class="admin-main">
-
-      <header class="admin-header">
-        <div>
-          <p class="eyebrow">FREYR DIGITAL WORKSPACE</p>
-          <h1>Control Center</h1>
-        </div>
-        <span id="admin-email">Checking account...</span>
+    <main class="main-area">
+      <header class="topbar">
+        <div class="mobile-brand">FREYR<span>.</span></div>
+        <div class="breadcrumb">Workspace <span>/</span> <b id="current-page-label">Overview</b></div>
+        <div class="account-chip"><span class="avatar">F</span><span id="admin-email">Administrator</span><span class="online-dot"></span></div>
       </header>
 
-      <section id="tab-overview" class="admin-section active">
-        <h2>Overview</h2>
-        <p>Welcome to your Freyr control center.</p>
-
-        <div class="admin-stats">
-          <article><span>Services</span><strong id="count-services">0</strong></article>
-          <article><span>Portfolio</span><strong id="count-portfolio">0</strong></article>
-          <article><span>Team Members</span><strong id="count-team">0</strong></article>
-          <article><span>Pending Reviews</span><strong id="count-reviews">0</strong></article>
-          <article><span>New Requests</span><strong id="count-requests">0</strong></article>
-        </div>
-      </section>
-
-      <section id="tab-services" class="admin-section">
-        <h2>Manage Services</h2>
-
-        <form id="service-form" class="admin-form">
-          <input type="hidden" name="id">
-          <input name="title" placeholder="Service title" required>
-          <textarea name="description" placeholder="Service description"></textarea>
-          <textarea name="details" placeholder="Details (one per line)"></textarea>
-          <input name="sort_order" type="number" placeholder="Display order" value="0">
-          <label><input type="checkbox" name="active" checked> Active / visible</label>
-          <div class="form-actions">
-            <button type="submit">Save Service</button>
-            <button type="reset" class="secondary">Clear</button>
+      <div class="page-wrap">
+        <section class="page active" id="page-overview">
+          <div class="page-heading">
+            <div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Control Center</h1><p class="muted">Manage your website content, team and client enquiries from one place.</p></div>
+            <button class="button button-ghost" id="refresh-all">↻ Refresh data</button>
           </div>
-        </form>
-
-        <div id="services-list"></div>
-      </section>
-
-      <section id="tab-portfolio" class="admin-section">
-        <h2>Manage Portfolio</h2>
-
-        <form id="portfolio-form" class="admin-form">
-          <input type="hidden" name="id">
-          <input name="title" placeholder="Project title" required>
-          <input name="category" placeholder="Category">
-          <textarea name="description" placeholder="Project description"></textarea>
-          <input name="image" type="file" accept="image/*">
-          <input name="sort_order" type="number" placeholder="Display order" value="0">
-          <label><input type="checkbox" name="published" checked> Published</label>
-          <div class="form-actions">
-            <button type="submit">Save Project</button>
-            <button type="reset" class="secondary">Clear</button>
+          <div class="stat-grid">
+            <article class="stat-card"><div class="stat-top"><span>Published services</span><span class="stat-icon">✳</span></div><strong id="stat-services">—</strong><small>Visible on your website</small></article>
+            <article class="stat-card"><div class="stat-top"><span>Portfolio projects</span><span class="stat-icon">▧</span></div><strong id="stat-portfolio">—</strong><small>Published projects</small></article>
+            <article class="stat-card"><div class="stat-top"><span>Active team</span><span class="stat-icon">♙</span></div><strong id="stat-team">—</strong><small>Visible team members</small></article>
+            <article class="stat-card highlight"><div class="stat-top"><span>New requests</span><span class="stat-icon">↗</span></div><strong id="stat-requests">—</strong><small>Waiting for your review</small></article>
           </div>
-        </form>
-
-        <div id="portfolio-list"></div>
-      </section>
-
-      <section id="tab-team" class="admin-section">
-        <h2>Manage Team</h2>
-
-        <form id="team-form" class="admin-form">
-          <input type="hidden" name="id">
-          <input name="name" placeholder="Member name" required>
-          <input name="role_title" placeholder="Position / Role">
-          <textarea name="bio" placeholder="Short biography"></textarea>
-          <input name="photo" type="file" accept="image/*">
-          <input name="sort_order" type="number" placeholder="Display order" value="0">
-          <label><input type="checkbox" name="active" checked> Active / visible</label>
-          <div class="form-actions">
-            <button type="submit">Save Member</button>
-            <button type="reset" class="secondary">Clear</button>
+          <div class="overview-grid">
+            <article class="panel">
+              <div class="panel-heading"><div><p class="eyebrow">INBOX</p><h2>Latest project requests</h2></div><button class="text-button" data-go="requests">View all →</button></div>
+              <div id="overview-requests" class="compact-list"><div class="empty-state">Loading requests…</div></div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>Content manager</h2></div></div>
+              <div class="quick-actions">
+                <button data-go="services"><span>✳</span><b>Manage services</b><small>Add or update what you offer</small><i>→</i></button>
+                <button data-go="portfolio"><span>▧</span><b>Update portfolio</b><small>Showcase recent work</small><i>→</i></button>
+                <button data-go="team"><span>♙</span><b>Manage your team</b><small>Add multiple team members</small><i>→</i></button>
+              </div>
+            </article>
           </div>
-        </form>
+        </section>
 
-        <div id="team-list"></div>
-      </section>
+        <section class="page" id="page-services">
+          <div class="page-heading"><div><p class="eyebrow">WEBSITE CONTENT</p><h1>Services</h1><p class="muted">Add several services in one go, or manage the ones already on your website.</p></div><span class="count-pill" id="services-total">0 entries</span></div>
+          <article class="panel editor-panel">
+            <div class="panel-heading"><div><p class="eyebrow">BULK ENTRY</p><h2>Add multiple services</h2><p class="muted small">Fill one or more rows, then save all completed rows together.</p></div><span class="step-label">01 / CONTENT</span></div>
+            <div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>Service title</th><th>Description</th><th>Details (one per line or comma)</th><th>Order</th><th>Visible</th><th></th></tr></thead><tbody id="service-rows"></tbody></table></div>
+            <div class="editor-footer"><button class="button button-ghost add-row" data-add="service">＋ Add another row</button><button class="button button-primary" id="save-services">Save all services <span>→</span></button></div>
+          </article>
+          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">CURRENT CONTENT</p><h2>Existing services</h2></div><input class="search-input" data-search="services" placeholder="Search services…"></div><div id="services-list" class="manage-list"><div class="empty-state">Loading…</div></div></article>
+        </section>
 
-      <section id="tab-reviews" class="admin-section">
-        <h2>Client Reviews</h2>
-        <p>Approve reviews before they appear publicly.</p>
-        <div id="reviews-list"></div>
-      </section>
+        <section class="page" id="page-portfolio">
+          <div class="page-heading"><div><p class="eyebrow">SHOWCASE YOUR WORK</p><h1>Portfolio</h1><p class="muted">Add multiple projects together, including images and project links.</p></div><span class="count-pill" id="portfolio-total">0 entries</span></div>
+          <article class="panel editor-panel">
+            <div class="panel-heading"><div><p class="eyebrow">BULK ENTRY</p><h2>Add multiple projects</h2><p class="muted small">Choose an image for each project. Images upload to your FREYR media bucket.</p></div><span class="step-label">02 / SHOWCASE</span></div>
+            <div class="bulk-table-wrap"><table class="bulk-table portfolio-table"><thead><tr><th>Project title</th><th>Category</th><th>Description</th><th>Image</th><th>Project URL</th><th>Order</th><th>Publish</th><th></th></tr></thead><tbody id="portfolio-rows"></tbody></table></div>
+            <div class="editor-footer"><button class="button button-ghost add-row" data-add="portfolio">＋ Add another row</button><button class="button button-primary" id="save-portfolio">Save all projects <span>→</span></button></div>
+          </article>
+          <article class="panel"><div class="panel-heading"><div><div><p class="eyebrow">CURRENT CONTENT</p><h2>Existing projects</h2></div></div><input class="search-input" data-search="portfolio" placeholder="Search projects…"></div><div id="portfolio-list" class="manage-list"><div class="empty-state">Loading…</div></div></article>
+        </section>
 
-      <section id="tab-requests" class="admin-section">
-        <h2>Project Requests</h2>
-        <p>Review incoming client enquiries and update their status.</p>
-        <div id="requests-list"></div>
-      </section>
+        <section class="page" id="page-team">
+          <div class="page-heading"><div><p class="eyebrow">THE PEOPLE BEHIND FREYR</p><h1>Team</h1><p class="muted">Add multiple members and keep your team section up to date.</p></div><span class="count-pill" id="team-total">0 entries</span></div>
+          <article class="panel editor-panel">
+            <div class="panel-heading"><div><p class="eyebrow">BULK ENTRY</p><h2>Add multiple team members</h2><p class="muted small">Add names, roles, bios and optional profile photos.</p></div><span class="step-label">03 / PEOPLE</span></div>
+            <div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>Full name</th><th>Role / position</th><th>Short bio</th><th>Photo</th><th>Order</th><th>Active</th><th></th></tr></thead><tbody id="team-rows"></tbody></table></div>
+            <div class="editor-footer"><button class="button button-ghost add-row" data-add="team">＋ Add another row</button><button class="button button-primary" id="save-team">Save all members <span>→</span></button></div>
+          </article>
+          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">CURRENT CONTENT</p><h2>Existing team members</h2></div><input class="search-input" data-search="team" placeholder="Search team…"></div><div id="team-list" class="manage-list"><div class="empty-state">Loading…</div></div></article>
+        </section>
 
-      <div id="admin-message" hidden></div>
-      <div id="admin-toast" hidden></div>
+        <section class="page" id="page-reviews">
+          <div class="page-heading"><div><p class="eyebrow">CLIENT FEEDBACK</p><h1>Reviews</h1><p class="muted">Approve genuine client feedback before it appears publicly.</p></div><span class="count-pill" id="reviews-total">0 entries</span></div>
+          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">MODERATION</p><h2>All client reviews</h2></div><select id="review-filter" class="filter-select"><option value="all">All reviews</option><option value="pending">Pending approval</option><option value="approved">Approved</option></select></div><div id="reviews-list" class="manage-list"><div class="empty-state">Loading…</div></div></article>
+        </section>
 
+        <section class="page" id="page-requests">
+          <div class="page-heading"><div><p class="eyebrow">CLIENT INBOX</p><h1>Project requests</h1><p class="muted">Track enquiries and update each client's project status.</p></div><span class="count-pill" id="requests-total">0 entries</span></div>
+          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">ENQUIRIES</p><h2>Incoming requests</h2></div><select id="request-filter" class="filter-select"><option value="all">All requests</option><option value="new">New</option><option value="reviewing">Reviewing</option><option value="accepted">Accepted</option><option value="completed">Completed</option><option value="rejected">Rejected</option></select></div><div id="requests-list" class="manage-list"><div class="empty-state">Loading…</div></div></article>
+        </section>
+      </div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </main>
   </div>
-
   <script type="module" src="admin.js"></script>
 </body>
 </html>
