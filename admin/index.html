@@ -1,76 +1,139 @@
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Freyr Digitals | Admin Dashboard</title>
+  <meta name="theme-color" content="#090909">
+  <title>FREYR | Admin Dashboard</title>
+
   <link rel="stylesheet" href="admin.css">
-  <link rel="stylesheet" href="../freyr-app.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../supabase-config.js"></script>
 </head>
 <body>
-  <div class="admin-layout">
+
+  <div id="access-denied" class="access-denied" hidden>
+    <h1>Access Restricted</h1>
+    <p id="admin-message"></p>
+    <a href="../index.html">Return to website</a>
+  </div>
+
+  <div id="dashboard" class="admin-layout" hidden>
+
     <aside class="admin-sidebar">
-      <a class="admin-brand" href="../index.html">FREYR<span>.</span></a>
+      <a href="../index.html" class="admin-brand">FREYR<span>.</span></a>
       <p class="sidebar-label">WORKSPACE</p>
+
       <nav>
-        <a class="active" href="#overview">Overview</a>
-        <a href="#services">Services</a>
-        <a href="#portfolio">Portfolio</a>
-        <a href="#team">Team</a>
-        <a href="#reviews">Reviews</a>
-        <a href="#requests">Project Requests</a>
+        <button class="active" data-tab="overview">Overview</button>
+        <button data-tab="services">Services</button>
+        <button data-tab="portfolio">Portfolio</button>
+        <button data-tab="team">Team</button>
+        <button data-tab="reviews">Reviews</button>
+        <button data-tab="requests">Project Requests</button>
       </nav>
-      <button id="logoutBtn" class="logout-btn">Log out</button>
+
+      <button id="admin-logout" class="logout-btn" hidden>Log out</button>
     </aside>
 
     <main class="admin-main">
+
       <header class="admin-header">
         <div>
           <p class="eyebrow">FREYR DIGITAL WORKSPACE</p>
-          <h1>Dashboard</h1>
+          <h1>Control Center</h1>
         </div>
-        <span id="adminEmail">Checking account...</span>
+        <span id="admin-email">Checking account...</span>
       </header>
 
-      <section id="overview" class="admin-section">
+      <section id="tab-overview" class="admin-section active">
         <h2>Overview</h2>
-        <p>Welcome to your Freyr Digitals control panel.</p>
+        <p>Welcome to your Freyr control center.</p>
+
         <div class="admin-stats">
-          <article><span>Services</span><strong id="serviceCount">—</strong></article>
-          <article><span>Portfolio Projects</span><strong id="portfolioCount">—</strong></article>
-          <article><span>Pending Reviews</span><strong id="reviewCount">—</strong></article>
-          <article><span>Project Requests</span><strong id="requestCount">—</strong></article>
+          <article><span>Services</span><strong id="count-services">0</strong></article>
+          <article><span>Portfolio</span><strong id="count-portfolio">0</strong></article>
+          <article><span>Team Members</span><strong id="count-team">0</strong></article>
+          <article><span>Pending Reviews</span><strong id="count-reviews">0</strong></article>
+          <article><span>New Requests</span><strong id="count-requests">0</strong></article>
         </div>
       </section>
 
-      <section id="services" class="admin-section">
-        <h2>Services</h2>
-        <div id="servicesList"></div>
+      <section id="tab-services" class="admin-section">
+        <h2>Manage Services</h2>
+
+        <form id="service-form" class="admin-form">
+          <input type="hidden" name="id">
+          <input name="title" placeholder="Service title" required>
+          <textarea name="description" placeholder="Service description"></textarea>
+          <textarea name="details" placeholder="Details (one per line)"></textarea>
+          <input name="sort_order" type="number" placeholder="Display order" value="0">
+          <label><input type="checkbox" name="active" checked> Active / visible</label>
+          <div class="form-actions">
+            <button type="submit">Save Service</button>
+            <button type="reset" class="secondary">Clear</button>
+          </div>
+        </form>
+
+        <div id="services-list"></div>
       </section>
 
-      <section id="portfolio" class="admin-section">
-        <h2>Portfolio</h2>
-        <div id="portfolioList"></div>
+      <section id="tab-portfolio" class="admin-section">
+        <h2>Manage Portfolio</h2>
+
+        <form id="portfolio-form" class="admin-form">
+          <input type="hidden" name="id">
+          <input name="title" placeholder="Project title" required>
+          <input name="category" placeholder="Category">
+          <textarea name="description" placeholder="Project description"></textarea>
+          <input name="image" type="file" accept="image/*">
+          <input name="sort_order" type="number" placeholder="Display order" value="0">
+          <label><input type="checkbox" name="published" checked> Published</label>
+          <div class="form-actions">
+            <button type="submit">Save Project</button>
+            <button type="reset" class="secondary">Clear</button>
+          </div>
+        </form>
+
+        <div id="portfolio-list"></div>
       </section>
 
-      <section id="team" class="admin-section">
-        <h2>Team</h2>
-        <div id="teamList"></div>
+      <section id="tab-team" class="admin-section">
+        <h2>Manage Team</h2>
+
+        <form id="team-form" class="admin-form">
+          <input type="hidden" name="id">
+          <input name="name" placeholder="Member name" required>
+          <input name="role_title" placeholder="Position / Role">
+          <textarea name="bio" placeholder="Short biography"></textarea>
+          <input name="photo" type="file" accept="image/*">
+          <input name="sort_order" type="number" placeholder="Display order" value="0">
+          <label><input type="checkbox" name="active" checked> Active / visible</label>
+          <div class="form-actions">
+            <button type="submit">Save Member</button>
+            <button type="reset" class="secondary">Clear</button>
+          </div>
+        </form>
+
+        <div id="team-list"></div>
       </section>
 
-      <section id="reviews" class="admin-section">
-        <h2>Reviews</h2>
-        <div id="reviewsList"></div>
+      <section id="tab-reviews" class="admin-section">
+        <h2>Client Reviews</h2>
+        <p>Approve reviews before they appear publicly.</p>
+        <div id="reviews-list"></div>
       </section>
 
-      <section id="requests" class="admin-section">
+      <section id="tab-requests" class="admin-section">
         <h2>Project Requests</h2>
-        <div id="requestsList"></div>
+        <p>Review incoming client enquiries and update their status.</p>
+        <div id="requests-list"></div>
       </section>
 
-      <p id="adminMessage" role="status"></p>
+      <div id="admin-message" hidden></div>
+      <div id="admin-toast" hidden></div>
+
     </main>
   </div>
 
