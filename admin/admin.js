@@ -1,67 +1,798 @@
-const sb = window.supabase.createClient(window.FREYR_SUPABASE_URL, window.FREYR_SUPABASE_KEY);
-const $ = s => document.querySelector(s);
-const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toast(msg, error=false){const el=$('#admin-toast');el.textContent=msg;el.hidden=false;el.style.background=error?'#ffb4a8':'#c5f36b';clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,5000)}
-function message(msg,error=false){const el=$('#admin-message');el.textContent=msg;el.classList.toggle('error',error);el.hidden=false}
-let cache={services:[],portfolio:[],team:[],reviews:[],requests:[]};
+const supabaseClient = window.supabase.createClient(
+  window.FREYR_SUPABASE_URL,
+  window.FREYR_SUPABASE_KEY
+);
 
-async function start(){
- const {data:{session}}=await sb.auth.getSession();
- if(!session){deny('You are not logged in. Open the main website, log in with your owner account, then return here.');return}
- $('#admin-email').textContent=session.user.email||'Admin';
- const {data:profile,error}=await sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
- if(error||profile?.role!=='admin'){deny('This account does not have admin permissions. In Supabase, check that public.profiles.role is set to admin for your account.');return}
- $('#dashboard').hidden=false;$('#admin-logout').hidden=false;await loadAll();
-}
-function deny(msg){$('#access-denied').hidden=false;$('#admin-email').textContent='Access restricted';message(msg,true)}
-$('#admin-logout').addEventListener('click',async()=>{await sb.auth.signOut();location.href='../'});
-sb.auth.onAuthStateChange(()=>{ /* session changes are handled on next page load */ });
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
-$$('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{
- $$('[data-tab]').forEach(b=>b.classList.toggle('active',b===btn));
- $$('.admin-section').forEach(s=>s.classList.toggle('active',s.id===`tab-${btn.dataset.tab}`));
-}));
-function $$(s){return [...document.querySelectorAll(s)]}
-async function loadAll(){
- const tables=['services','portfolio','team','reviews','project_requests'];
- const results=await Promise.all(tables.map(t=>sb.from(t).select('*').order('created_at',{ascending:false})));
- for(let i=0;i<tables.length;i++){if(results[i].error){toast(`${tables[i]}: ${results[i].error.message}`,true);continue}cache[tables[i]==='project_requests'?'requests':tables[i]]=results[i].data||[]}
- renderAll();
+const tables = ["services", "portfolio", "team", "reviews", "project_requests"];
+
+const data = {
+  services: [],
+  portfolio: [],
+  team: [],
+  reviews: [],
+  project_requests: []
+};
+
+const esc = value =>
+  String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+
+let toastTimer;
+
+function toast(message, error = false) {
+  const el = $("#toast");
+  el.textContent = message;
+  el.style.borderColor = error ? "#78404a" : "#28577b";
+  el.classList.add("show");
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
 }
-function renderAll(){
- $('#count-services').textContent=cache.services.length;$('#count-portfolio').textContent=cache.portfolio.length;$('#count-team').textContent=cache.team.length;
- $('#count-requests').textContent=cache.requests.filter(x=>x.status==='new').length;$('#count-reviews').textContent=cache.reviews.filter(x=>!x.approved).length;
- renderSimple('services','services-list',s=>`<div><h3>${esc(s.title)}</h3><p>${esc(s.description||'')}</p><p>${s.active?'Visible':'Hidden'}</p></div>`,editService);
- renderSimple('portfolio','portfolio-list',p=>`<div class="item-main">${p.image_url?`<img class="item-thumb" src="${esc(p.image_url)}" alt="">`:''}<div><h3>${esc(p.title)}</h3><p>${esc(p.category)} · ${p.published?'Published':'Hidden'}</p><p>${esc(p.description||'')}</p></div></div>`,editPortfolio);
- renderSimple('team','team-list',t=>`<div class="item-main">${t.photo_url?`<img class="item-thumb" src="${esc(t.photo_url)}" alt="">`:''}<div><h3>${esc(t.name)}</h3><p>${esc(t.role_title||'')} · ${t.active?'Visible':'Hidden'}</p><p>${esc(t.bio||'')}</p></div></div>`,editTeam);
- renderReviews();renderRequests();
+
+function showGate(message) {
+  $("#gate-message").textContent = message;
+  $("#login-state").hidden = false;
+  $("#app").hidden = true;
 }
-function renderSimple(table,selector,html,edit){const root=$('#'+selector);const rows=cache[table];root.innerHTML=rows.length?rows.map(row=>`<article class="managed-item"><div>${html(row)}</div><div class="managed-actions"><button data-edit="${row.id}">Edit</button><button class="danger" data-delete="${row.id}">Delete</button></div></article>`).join(''):'<div class="empty-state">Nothing here yet. Use the form above to add your first item.</div>';
- root.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>edit(rows.find(x=>String(x.id)===b.dataset.edit))));
- root.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>removeRow(table,b.dataset.delete)));
+
+function rowMarkup(type) {
+  const remove = `
+    <td>
+      <button type="button" class="row-remove"
+        title="Remove row" aria-label="Remove row">×</button>
+    </td>
+  `;
+
+  if (type === "service") {
+    return `
+      <tr>
+        <td><input name="title" placeholder="e.g. Brand identity" required></td>
+        <td><textarea name="description" placeholder="Short service description"></textarea></td>
+        <td><textarea name="details" placeholder="Logo design&#10;Brand guidelines"></textarea></td>
+        <td><input name="sort_order" type="number" value="0"></td>
+        <td><input name="active" type="checkbox" checked aria-label="Visible"></td>
+        ${remove}
+      </tr>
+    `;
+  }
+
+  if (type === "portfolio") {
+    return `
+      <tr>
+        <td><input name="title" placeholder="Project name" required></td>
+        <td><input name="category" placeholder="e.g. Branding"></td>
+        <td><textarea name="description" placeholder="About this project"></textarea></td>
+        <td><input name="image" type="file" accept="image/*"></td>
+        <td><input name="project_url" type="url" placeholder="https://…"></td>
+        <td><input name="sort_order" type="number" value="0"></td>
+        <td><input name="published" type="checkbox" checked aria-label="Publish"></td>
+        ${remove}
+      </tr>
+    `;
+  }
+
+  return `
+    <tr>
+      <td><input name="name" placeholder="Full name" required></td>
+      <td><input name="role_title" placeholder="e.g. Creative Director"></td>
+      <td><textarea name="bio" placeholder="Short introduction"></textarea></td>
+      <td><input name="photo" type="file" accept="image/*"></td>
+      <td><input name="sort_order" type="number" value="0"></td>
+      <td><input name="active" type="checkbox" checked aria-label="Active"></td>
+      ${remove}
+    </tr>
+  `;
 }
-function fill(form,obj){for(const [k,v] of Object.entries(obj)){const el=form.elements.namedItem(k);if(!el)continue;if(el.type==='checkbox')el.checked=!!v;else if(el.type!=='file')el.value=v??''}}
-function editService(s){const f=$('#service-form');f.reset();fill(f,{...s,details:Array.isArray(s.details)?s.details.join('\n'):''});f.scrollIntoView({behavior:'smooth',block:'center'})}
-function editPortfolio(p){const f=$('#portfolio-form');f.reset();fill(f,p);f.scrollIntoView({behavior:'smooth',block:'center'})}
-function editTeam(t){const f=$('#team-form');f.reset();fill(f,t);f.scrollIntoView({behavior:'smooth',block:'center'})}
-async function removeRow(table,id){if(!confirm('Delete this item permanently?'))return;const {error}=await sb.from(table).delete().eq('id',id);if(error)return toast(error.message,true);toast('Item deleted.');await loadAll()}
-async function upload(file,folder){if(!file)return null;const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${folder}/${crypto.randomUUID()}.${ext}`;const {error}=await sb.storage.from('freyr-media').upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});if(error)throw error;return sb.storage.from('freyr-media').getPublicUrl(path).data.publicUrl}
-async function saveForm(form,table,folder,extra={}){
- const f=new FormData(form),id=String(f.get('id')||'');const payload={...extra};
- for(const [k,v] of f.entries()){if(['id','image','photo'].includes(k))continue;if(k==='details')payload.details=String(v).split('\n').map(x=>x.trim()).filter(Boolean);else if(k==='sort_order')payload.sort_order=Number(v)||0;else payload[k]=String(v).trim()}
- for(const key of ['active','published']){const el=form.elements.namedItem(key);if(el)payload[key]=el.checked}
- try{const imageInput=form.elements.namedItem('image')||form.elements.namedItem('photo');if(imageInput?.files?.[0]){const url=await upload(imageInput.files[0],folder);payload[table==='team'?'photo_url':'image_url']=url}
- const query=id?sb.from(table).update(payload).eq('id',id):sb.from(table).insert(payload);const {error}=await query;if(error)throw error;form.reset();form.elements.namedItem('id').value='';toast(id?'Changes saved.':'Item added.');await loadAll();
- }catch(err){toast(err.message||'Could not save item.',true)}
+
+function addRow(type) {
+  const body = $(`#${type}-rows`);
+  body.insertAdjacentHTML("beforeend", rowMarkup(type));
 }
-$('#service-form').addEventListener('submit',e=>{e.preventDefault();saveForm(e.currentTarget,'services','services')});
-$('#portfolio-form').addEventListener('submit',e=>{e.preventDefault();saveForm(e.currentTarget,'portfolio','portfolio')});
-$('#team-form').addEventListener('submit',e=>{e.preventDefault();saveForm(e.currentTarget,'team','team')});
-['service-form','portfolio-form','team-form'].forEach(id=>$('#'+id).addEventListener('reset',e=>setTimeout(()=>e.currentTarget.elements.namedItem('id').value='',0)));
-function renderReviews(){const root=$('#reviews-list');root.innerHTML=cache.reviews.length?cache.reviews.map(r=>`<article class="managed-item"><div><h3>${esc(r.client_name)} · ${'★'.repeat(r.rating)}</h3><p>${esc(r.message)}</p><p>${r.approved?'Approved — visible publicly':'Pending approval'}</p></div><div class="managed-actions">${r.approved?'<button data-review="hide">Hide</button>':'<button data-review="approve">Approve</button>'}<button class="danger" data-review="delete">Delete</button></div></article>`).join(''):'<div class="empty-state">No client reviews yet.</div>';
- root.querySelectorAll('[data-review]').forEach((b,i)=>b.addEventListener('click',async()=>{const r=cache.reviews[i],action=b.dataset.review;if(action==='delete')return removeRow('reviews',r.id);const {error}=await sb.from('reviews').update({approved:action==='approve'}).eq('id',r.id);if(error)return toast(error.message,true);toast(action==='approve'?'Review approved.':'Review hidden.');loadAll()}));}
-function renderRequests(){const root=$('#requests-list');root.innerHTML=cache.requests.length?cache.requests.map(r=>`<article class="managed-item"><div><h3>${esc(r.client_name)} · ${esc(r.service)}</h3><p>${esc(r.email)}${r.business_name?' · '+esc(r.business_name):''}</p><p>${esc(r.message)}</p><p>Budget: ${esc(r.budget||'Not specified')} · Received: ${new Date(r.created_at).toLocaleDateString()}</p></div><div class="managed-actions"><select class="status-select" data-status="${r.id}"><option value="new" ${r.status==='new'?'selected':''}>New</option><option value="reviewing" ${r.status==='reviewing'?'selected':''}>Reviewing</option><option value="accepted" ${r.status==='accepted'?'selected':''}>Accepted</option><option value="completed" ${r.status==='completed'?'selected':''}>Completed</option><option value="rejected" ${r.status==='rejected'?'selected':''}>Rejected</option></select><button class="danger" data-request-delete="${r.id}">Delete</button></div></article>`).join(''):'<div class="empty-state">No project requests yet.</div>';
- root.querySelectorAll('[data-status]').forEach(sel=>sel.addEventListener('change',async()=>{const {error}=await sb.from('project_requests').update({status:sel.value}).eq('id',sel.dataset.status);if(error)return toast(error.message,true);toast('Request status updated.');loadAll()}));
- root.querySelectorAll('[data-request-delete]').forEach(b=>b.addEventListener('click',()=>removeRow('project_requests',b.dataset.requestDelete)));
+
+function readRows(type) {
+  return $$("tr", $(`#${type}-rows`))
+    .map(tr => {
+      const val = name => tr.querySelector(`[name="${name}"]`);
+      const text = name => val(name)?.value.trim() || "";
+      const number = name => Number(text(name) || 0);
+      const checked = name => !!val(name)?.checked;
+
+      if (type === "service") {
+        return {
+          title: text("title"),
+          description: text("description"),
+          details: text("details")
+            .split(/\n|,/)
+            .map(x => x.trim())
+            .filter(Boolean),
+          sort_order: number("sort_order"),
+          active: checked("active"),
+          _valid: !!text("title")
+        };
+      }
+
+      if (type === "portfolio") {
+        return {
+          title: text("title"),
+          category: text("category"),
+          description: text("description"),
+          project_url: text("project_url"),
+          sort_order: number("sort_order"),
+          published: checked("published"),
+          _file: val("image")?.files?.[0] || null,
+          _valid: !!text("title")
+        };
+      }
+
+      return {
+        name: text("name"),
+        role_title: text("role_title"),
+        bio: text("bio"),
+        sort_order: number("sort_order"),
+        active: checked("active"),
+        _file: val("photo")?.files?.[0] || null,
+        _valid: !!text("name")
+      };
+    })
+    .filter(x => x._valid);
 }
+
+async function uploadFile(file, folder) {
+  if (!file) return null;
+
+  const ext = (file.name.split(".").pop() || "jpg")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
+
+  const { error } = await supabaseClient
+    .storage
+    .from("freyr-media")
+    .upload(path, file, {
+      cacheControl: "3600",
+      upsert: false
+    });
+
+  if (error) throw error;
+
+  const { data: publicData } = supabaseClient
+    .storage
+    .from("freyr-media")
+    .getPublicUrl(path);
+
+  return publicData.publicUrl;
+}
+
+async function saveBulk(type) {
+  const rows = readRows(type);
+
+  if (!rows.length) {
+    toast("Add at least one completed row first.", true);
+    return;
+  }
+
+  const tableName = type === "service" ? "services" : type;
+
+  const button = $(
+    `#save-${type === "service" ? "services" : type}`
+  );
+
+  button.disabled = true;
+  button.textContent = "Saving…";
+
+  try {
+    const payload = [];
+
+    for (const row of rows) {
+      const item = { ...row };
+
+      delete item._valid;
+
+      const file = item._file;
+      delete item._file;
+
+      if (type === "portfolio" && file) {
+        item.image_url = await uploadFile(file, "portfolio");
+      }
+
+      if (type === "team" && file) {
+        item.photo_url = await uploadFile(file, "team");
+      }
+
+      payload.push(item);
+    }
+
+    const { error } = await supabaseClient
+      .from(tableName)
+      .insert(payload);
+
+    if (error) throw error;
+
+    $(`#${type}-rows`).innerHTML = "";
+    addRow(type);
+
+    await loadAll();
+
+    toast(
+      `${payload.length} ${
+        type === "team" ? "team member" : type
+      } ${payload.length === 1 ? "entry" : "entries"} saved successfully.`
+    );
+
+  } catch (error) {
+    console.error(error);
+    toast(error.message || "Could not save entries.", true);
+
+  } finally {
+    button.disabled = false;
+    button.innerHTML = `
+      Save all ${
+        type === "team" ? "members" :
+        type === "portfolio" ? "projects" : "services"
+      } <span>→</span>
+    `;
+  }
+}
+
+function page(name) {
+  $$(".page").forEach(p => {
+    p.classList.toggle("active", p.id === `page-${name}`);
+  });
+
+  $$(".nav-item").forEach(b => {
+    b.classList.toggle("active", b.dataset.page === name);
+  });
+
+  $("#current-page-label").textContent = ({
+    overview: "Overview",
+    services: "Services",
+    portfolio: "Portfolio",
+    team: "Team",
+    reviews: "Reviews",
+    requests: "Project requests"
+  })[name] || name;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function count(id, n) {
+  $(id).textContent = n;
+}
+
+function formatDate(value) {
+  if (!value) return "";
+
+  return new Date(value).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+}
+
+function renderManage(type, filter = "") {
+  const listId = type === "project_requests"
+    ? "requests-list"
+    : `${type}-list`;
+
+  const list = $(`#${listId}`);
+  const q = filter.toLowerCase();
+
+  let rows = [...data[type]];
+
+  if (q) {
+    rows = rows.filter(x =>
+      JSON.stringify(x).toLowerCase().includes(q)
+    );
+  }
+
+  if (type === "services") {
+    list.innerHTML = rows.length
+      ? rows.map(x => `
+        <div class="manage-item">
+          <div class="item-thumb">✳</div>
+
+          <div class="item-main">
+            <b>${esc(x.title)}</b>
+            <p>${esc(x.description || "No description added.")}</p>
+
+            <div class="item-meta">
+              <span class="status ${x.active ? "approved" : "pending"}">
+                ${x.active ? "Visible" : "Hidden"}
+              </span>
+              <span class="status">Order ${Number(x.sort_order) || 0}</span>
+            </div>
+          </div>
+
+          <div class="item-actions">
+            <button class="mini-button"
+              data-toggle="${x.id}"
+              data-type="services"
+              data-value="${!x.active}">
+              ${x.active ? "Hide" : "Show"}
+            </button>
+
+            <button class="mini-button danger"
+              data-delete="${x.id}"
+              data-type="services">Delete</button>
+          </div>
+        </div>
+      `).join("")
+      : '<div class="empty-state">No services found. Add one or more above.</div>';
+  }
+
+  if (type === "portfolio") {
+    list.innerHTML = rows.length
+      ? rows.map(x => `
+        <div class="manage-item">
+          ${
+            x.image_url
+              ? `<img class="item-thumb" src="${esc(x.image_url)}" alt="">`
+              : '<div class="item-thumb">▧</div>'
+          }
+
+          <div class="item-main">
+            <b>${esc(x.title)}</b>
+            <p>
+              ${esc(x.category || "Uncategorised")} ·
+              ${esc(x.description || "No description added.")}
+            </p>
+
+            <div class="item-meta">
+              <span class="status ${x.published ? "approved" : "pending"}">
+                ${x.published ? "Published" : "Draft"}
+              </span>
+
+              ${
+                x.project_url
+                  ? `<a class="text-button" href="${esc(x.project_url)}"
+                      target="_blank" rel="noopener">Open project ↗</a>`
+                  : ""
+              }
+            </div>
+          </div>
+
+          <div class="item-actions">
+            <button class="mini-button"
+              data-toggle="${x.id}"
+              data-type="portfolio"
+              data-value="${!x.published}">
+              ${x.published ? "Unpublish" : "Publish"}
+            </button>
+
+            <button class="mini-button danger"
+              data-delete="${x.id}"
+              data-type="portfolio">Delete</button>
+          </div>
+        </div>
+      `).join("")
+      : '<div class="empty-state">No projects found. Add your first project above.</div>';
+  }
+
+  if (type === "team") {
+    list.innerHTML = rows.length
+      ? rows.map(x => `
+        <div class="manage-item">
+          ${
+            x.photo_url
+              ? `<img class="item-thumb" src="${esc(x.photo_url)}" alt="">`
+              : '<div class="item-thumb">♙</div>'
+          }
+
+          <div class="item-main">
+            <b>${esc(x.name)}</b>
+            <p>
+              ${esc(x.role_title || "Team member")} ·
+              ${esc(x.bio || "No bio added.")}
+            </p>
+
+            <div class="item-meta">
+              <span class="status ${x.active ? "approved" : "pending"}">
+                ${x.active ? "Active" : "Hidden"}
+              </span>
+            </div>
+          </div>
+
+          <div class="item-actions">
+            <button class="mini-button"
+              data-toggle="${x.id}"
+              data-type="team"
+              data-value="${!x.active}">
+              ${x.active ? "Hide" : "Activate"}
+            </button>
+
+            <button class="mini-button danger"
+              data-delete="${x.id}"
+              data-type="team">Delete</button>
+          </div>
+        </div>
+      `).join("")
+      : '<div class="empty-state">No team members found. Add your team above.</div>';
+  }
+
+  if (type === "reviews") renderReviews(rows);
+  if (type === "project_requests") renderRequests(rows);
+}
+
+function renderReviews(rows) {
+  const filter = $("#review-filter").value;
+
+  if (filter === "pending") {
+    rows = rows.filter(x => !x.approved);
+  }
+
+  if (filter === "approved") {
+    rows = rows.filter(x => x.approved);
+  }
+
+  $("#reviews-list").innerHTML = rows.length
+    ? rows.map(x => `
+      <div class="manage-item">
+        <div class="item-thumb">☆</div>
+
+        <div class="item-main">
+          <b>
+            ${esc(x.client_name || "Client")}
+            <span class="status">
+              ${"★".repeat(Math.max(0, Math.min(5, Number(x.rating) || 0)))}
+            </span>
+          </b>
+
+          <p class="review-message">${esc(x.message)}</p>
+
+          <div class="item-meta">
+            <span class="status ${x.approved ? "approved" : "pending"}">
+              ${x.approved ? "Approved" : "Pending"}
+            </span>
+            <span class="muted small">${formatDate(x.created_at)}</span>
+          </div>
+        </div>
+
+        <div class="item-actions">
+          <button class="mini-button"
+            data-review="${x.id}"
+            data-approved="${!x.approved}">
+            ${x.approved ? "Hide" : "Approve"}
+          </button>
+
+          <button class="mini-button danger"
+            data-delete="${x.id}"
+            data-type="reviews">Delete</button>
+        </div>
+      </div>
+    `).join("")
+    : '<div class="empty-state">No reviews match this filter.</div>';
+}
+
+function renderRequests(rows) {
+  const filter = $("#request-filter").value;
+
+  if (filter !== "all") {
+    rows = rows.filter(x => x.status === filter);
+  }
+
+  $("#requests-list").innerHTML = rows.length
+    ? rows.map(x => `
+      <div class="manage-item">
+        <div class="item-thumb">↗</div>
+
+        <div class="item-main">
+          <b>
+            ${esc(x.client_name || "New client enquiry")} ·
+            ${esc(x.business_name || "")}
+          </b>
+
+          <p>
+            ${esc(x.service || "Service not specified")} ·
+            ${esc(x.email || "No email")} ·
+            ${formatDate(x.created_at)}
+          </p>
+
+          <div class="request-details">
+            ${esc(x.message || "No message provided.")}
+            ${x.budget ? `\nBudget: ${esc(x.budget)}` : ""}
+          </div>
+        </div>
+
+        <div class="item-actions">
+          <select class="inline-select" data-request-status="${x.id}">
+            <option value="new" ${x.status === "new" ? "selected" : ""}>New</option>
+            <option value="reviewing" ${x.status === "reviewing" ? "selected" : ""}>Reviewing</option>
+            <option value="accepted" ${x.status === "accepted" ? "selected" : ""}>Accepted</option>
+            <option value="completed" ${x.status === "completed" ? "selected" : ""}>Completed</option>
+            <option value="rejected" ${x.status === "rejected" ? "selected" : ""}>Rejected</option>
+          </select>
+
+          <button class="mini-button danger"
+            data-delete="${x.id}"
+            data-type="project_requests">Delete</button>
+        </div>
+      </div>
+    `).join("")
+    : '<div class="empty-state">No project requests match this filter.</div>';
+}
+
+async function loadAll() {
+  try {
+    const results = await Promise.all(
+      tables.map(table =>
+        supabaseClient
+          .from(table)
+          .select("*")
+          .order("created_at", { ascending: false })
+      )
+    );
+
+    for (let i = 0; i < tables.length; i++) {
+      if (results[i].error) throw results[i].error;
+      data[tables[i]] = results[i].data || [];
+    }
+
+    count("#stat-services", data.services.filter(x => x.active).length);
+    count("#stat-portfolio", data.portfolio.filter(x => x.published).length);
+    count("#stat-team", data.team.filter(x => x.active).length);
+    count("#stat-requests", data.project_requests.filter(x => x.status === "new").length);
+
+    count("#services-total", `${data.services.length} entries`);
+    count("#portfolio-total", `${data.portfolio.length} entries`);
+    count("#team-total", `${data.team.length} entries`);
+    count("#reviews-total", `${data.reviews.length} entries`);
+    count("#requests-total", `${data.project_requests.length} entries`);
+
+    const pending = data.reviews.filter(x => !x.approved).length;
+    const newReq = data.project_requests.filter(x => x.status === "new").length;
+
+    $("#review-nav-count").textContent = pending || "";
+    $("#request-nav-count").textContent = newReq || "";
+
+    renderManage("services", $('[data-search="services"]')?.value || "");
+    renderManage("portfolio", $('[data-search="portfolio"]')?.value || "");
+    renderManage("team", $('[data-search="team"]')?.value || "");
+    renderManage("reviews");
+    renderManage("project_requests");
+
+    const latest = data.project_requests.slice(0, 5);
+
+    $("#overview-requests").innerHTML = latest.length
+      ? latest.map(x => `
+        <div class="compact-item">
+          <div>
+            <b>${esc(x.client_name || "Client enquiry")}</b>
+            <small>
+              ${esc(x.service || "Service not specified")} ·
+              ${formatDate(x.created_at)}
+            </small>
+          </div>
+          <span class="status ${esc(x.status || "new")}">
+            ${esc(x.status || "new")}
+          </span>
+        </div>
+      `).join("")
+      : '<div class="empty-state">No project requests yet.</div>';
+
+  } catch (error) {
+    console.error(error);
+    toast(`Could not load data: ${error.message}`, true);
+  }
+}
+
+async function updateRow(table, id, changes) {
+  const { error } = await supabaseClient
+    .from(table)
+    .update(changes)
+    .eq("id", id);
+
+  if (error) throw error;
+
+  await loadAll();
+}
+
+async function deleteRow(table, id) {
+  if (!confirm("Delete this entry permanently? This cannot be undone.")) {
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from(table)
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    toast(error.message, true);
+    return;
+  }
+
+  await loadAll();
+  toast("Entry deleted.");
+}
+
+async function start() {
+  if (
+    !window.supabase ||
+    !window.FREYR_SUPABASE_URL ||
+    !window.FREYR_SUPABASE_KEY
+  ) {
+    showGate(
+      "Supabase configuration could not be loaded. Check the root supabase-config.js file."
+    );
+    return;
+  }
+
+  try {
+    const {
+      data: { session },
+      error
+    } = await supabaseClient.auth.getSession();
+
+    if (error) throw error;
+
+    if (!session) {
+      showGate(
+        "Please sign in using your FREYR account, then open the admin dashboard again."
+      );
+      return;
+    }
+
+    const {
+      data: profile,
+      error: profileError
+    } = await supabaseClient
+      .from("profiles")
+      .select("role")
+      .eq("id", session.user.id)
+      .single();
+
+    if (profileError || profile?.role !== "admin") {
+      showGate("This account does not have administrator access.");
+      return;
+    }
+
+    $("#admin-email").textContent =
+      session.user.email || "Administrator";
+
+    $("#login-state").hidden = true;
+    $("#app").hidden = false;
+
+    await loadAll();
+
+    addRow("service");
+    addRow("portfolio");
+    addRow("team");
+
+  } catch (error) {
+    console.error(error);
+    showGate(error.message || "Unable to verify administrator access.");
+  }
+}
+
+$$("[data-page]").forEach(button => {
+  button.addEventListener("click", () => page(button.dataset.page));
+});
+
+$$("[data-go]").forEach(button => {
+  button.addEventListener("click", () => page(button.dataset.go));
+});
+
+$$("[data-add]").forEach(button => {
+  button.addEventListener("click", () => addRow(button.dataset.add));
+});
+
+document.addEventListener("click", async event => {
+  const remove = event.target.closest(".row-remove");
+
+  if (remove) {
+    remove.closest("tr").remove();
+    return;
+  }
+
+  const del = event.target.closest("[data-delete]");
+
+  if (del) {
+    await deleteRow(del.dataset.type, del.dataset.delete);
+    return;
+  }
+
+  const toggle = event.target.closest("[data-toggle]");
+
+  if (toggle) {
+    try {
+      const field =
+        toggle.dataset.type === "portfolio"
+          ? "published"
+          : "active";
+
+      await updateRow(
+        toggle.dataset.type,
+        toggle.dataset.toggle,
+        { [field]: toggle.dataset.value === "true" }
+      );
+
+      toast("Website content updated.");
+
+    } catch (e) {
+      toast(e.message, true);
+    }
+
+    return;
+  }
+
+  const review = event.target.closest("[data-review]");
+
+  if (review) {
+    try {
+      await updateRow(
+        "reviews",
+        review.dataset.review,
+        { approved: review.dataset.approved === "true" }
+      );
+
+      toast("Review updated.");
+
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+});
+
+$("#save-services").addEventListener("click", () => saveBulk("service"));
+$("#save-portfolio").addEventListener("click", () => saveBulk("portfolio"));
+$("#save-team").addEventListener("click", () => saveBulk("team"));
+
+$("#refresh-all").addEventListener("click", async () => {
+  await loadAll();
+  toast("Dashboard refreshed.");
+});
+
+$("#review-filter").addEventListener("change", () => {
+  renderManage("reviews");
+});
+
+$("#request-filter").addEventListener("change", () => {
+  renderManage("project_requests");
+});
+
+$$("[data-search]").forEach(input => {
+  input.addEventListener("input", () => {
+    renderManage(input.dataset.search, input.value);
+  });
+});
+
+document.addEventListener("change", async event => {
+  const select = event.target.closest("[data-request-status]");
+
+  if (!select) return;
+
+  try {
+    await updateRow(
+      "project_requests",
+      select.dataset.requestStatus,
+      { status: select.value }
+    );
+
+    toast("Request status updated.");
+
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
+
+$("#logout").addEventListener("click", async () => {
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    toast(error.message, true);
+    return;
+  }
+
+  showGate("You have signed out. Sign in again to access the admin workspace.");
+});
+
 start();
